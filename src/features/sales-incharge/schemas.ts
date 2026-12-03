@@ -64,6 +64,11 @@ export const salesInchargeDetailSchema = z.object({
     .union([z.array(z.number()), z.number()])
     .nullish()
     .transform((v) => (v == null ? [] : Array.isArray(v) ? v : [v])),
+  // Product divisions the incharge covers — seeds the form's division picker.
+  division_ids: z
+    .array(z.number())
+    .nullish()
+    .transform((v) => v ?? []),
   designation_id: z.number().nullish(),
   designation_name: z.string().nullish(),
   reports_to: z.number().nullish(),

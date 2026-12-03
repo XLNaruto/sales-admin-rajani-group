@@ -5,14 +5,24 @@ import { crumbLabel, crumbTarget } from '@/config/navigation'
 /** Derives a clickable breadcrumb trail from the current pathname. */
 export function Breadcrumbs() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
+  // `/…/create?data=<token>` is the edit screen (create pages double as edit
+  // via the encrypted `?data=` param), so its crumb reads "Update", not "Create".
+  const isEdit = useRouterState({
+    select: (s) =>
+      typeof (s.location.search as Record<string, unknown>).data === 'string',
+  })
   const parts = pathname.split('/').filter(Boolean)
 
   // A screen's own name wins over its URL segment, so renaming a page in the nav
   // renames its crumb too without touching the path. Unknown segments (ids, and
   // sections with no item of their own) still fall back to the title-cased slug.
-  const label = (path: string, segment: string) =>
-    crumbLabel(path) ??
-    segment.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+  const label = (path: string, segment: string) => {
+    if (segment === 'create' && isEdit) return 'Update'
+    return (
+      crumbLabel(path) ??
+      segment.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    )
+  }
 
   return (
     <nav className="flex items-center gap-1 text-sm text-muted-foreground">

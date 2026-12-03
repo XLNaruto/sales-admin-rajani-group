@@ -58,9 +58,11 @@ export const distributorRowSchema = z.object({
   email: z.string().nullish(),
   city_id: z.union([z.number(), z.string()]).nullish(),
   city_name: z.string().nullish(),
-  // Companies (tenants) the distributor is attached to, plus their resolved names.
+  // Companies (tenants) the distributor is attached to.
   company_id: z.array(z.union([z.number(), z.string()])).nullish(),
-  company_names: z.array(z.string()).nullish(),
+  // Product divisions the distributor covers, plus their names.
+  division_ids: z.array(z.union([z.number(), z.string()])).nullish(),
+  division_names: z.array(z.string()).nullish(),
   market_type: z.string().nullish(),
   market_system: z.string().nullish(),
   // Whole rupees; null when no limit has been set.
@@ -166,24 +168,27 @@ export const distributorDetailSchema = z.object({
   bank_account_number: z.string().nullish(),
   bank_ifsc: z.string().nullish(),
   bank_name: z.string().nullish(),
-  // Companies (tenants) this distributor is attached to, plus their resolved names.
+  // Companies (tenants) this distributor is attached to.
   company_id: z.array(z.number()).nullish(),
-  company_names: z.array(z.string()).nullish(),
+  // Product divisions — seed the form's division picker. Empty for records
+  // created before divisions existed.
+  division_ids: z.array(z.number()).nullish(),
+  division_names: z.array(z.string()).nullish(),
 })
 
 export type DistributorDetailRow = z.infer<typeof distributorDetailSchema>
 
 /**
  * The slice of the updated distributor we read back from
- * PATCH /sales-incharge-admin/distributors/{id}/companies. The endpoint echoes
+ * PATCH /sales-incharge-admin/distributors/{id}/divisions. The endpoint echoes
  * the full record; only the new mapping is of interest here, so the rest is
  * ignored rather than re-validated.
  */
-export const distributorCompaniesResponseSchema = z.object({
+export const distributorDivisionsResponseSchema = z.object({
   id: z.union([z.number(), z.string()]).transform(String),
+  division_ids: z.array(z.union([z.number(), z.string()])).nullish(),
   company_id: z.array(z.union([z.number(), z.string()])).nullish(),
-  company_names: z.array(z.string()).nullish(),
-  // The server drops assigned products whose category belongs to a removed company.
+  // The server drops assigned products of a company no longer covered.
   assigned_products: z.array(assignedProductSchema).nullish(),
 })
 

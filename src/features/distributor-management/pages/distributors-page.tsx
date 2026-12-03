@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { isForbiddenError } from "@/lib/api-error";
 import { cn, formatCurrency } from "@/lib/utils";
 import { Forbidden } from "@/features/error";
-import { DistributorCompanyMappingDialog } from "../components/distributor-company-mapping-dialog";
+import { DistributorDivisionMappingDialog } from "../components/distributor-division-mapping-dialog";
 import { DistributorDetailDialog } from "../components/distributor-detail-dialog";
 import { useOnCompanySwitch } from "@/features/company";
 import { DistributorToolbar } from "../components/distributor-toolbar";
@@ -128,7 +128,7 @@ export function DistributorsPage() {
               </Hint>
             )}
             {can("distributor-master:update") && (
-              <Hint label="Company mapping">
+              <Hint label="Division mapping">
                 <button
                   type="button"
                   onClick={() => setMappingRow(row.original)}
@@ -317,20 +317,20 @@ export function DistributorsPage() {
           ),
       },
       {
-        id: "companies",
-        header: "Companies",
+        id: "divisions",
+        header: "Divisions",
         enableSorting: false,
         meta: { className: "w-64 min-w-64 max-w-64" },
         cell: ({ row }) => {
-          const names = row.original.companyNames ?? [];
+          const names = row.original.divisionNames ?? [];
           if (names.length === 0)
             return <span className="text-muted-foreground">N/A</span>;
           return (
             <BadgeOverflowList
               items={names}
               max={2}
-              title={`${row.original.firmName} — Companies`}
-              itemLabel="companies"
+              title={`${row.original.firmName} — Divisions`}
+              itemLabel="divisions"
             />
           );
         },
@@ -471,7 +471,7 @@ export function DistributorsPage() {
 
       <DistributorDetailDialog id={viewId} onClose={() => setViewId(null)} />
 
-      <DistributorCompanyMappingDialog
+      <DistributorDivisionMappingDialog
         distributor={mappingRow}
         onClose={() => setMappingRow(null)}
       />

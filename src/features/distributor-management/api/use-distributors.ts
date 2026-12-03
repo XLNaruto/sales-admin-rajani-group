@@ -15,7 +15,7 @@ import {
   fetchDistributors,
   setDistributorStatus,
   updateDistributor,
-  updateDistributorCompanies,
+  updateDistributorDivisions,
   updateDistributorOnboarding,
 } from "./distributor-api";
 import type {
@@ -113,15 +113,15 @@ export function useUpdateDistributor() {
 }
 
 /**
- * PATCH /sales-incharge-admin/distributors/{id}/companies — company mapping.
- * `companyIds` is the complete new set (send `[]` to clear). Every distributor
- * list/detail query is refreshed so the company columns pick the change up.
+ * PATCH /sales-incharge-admin/distributors/{id}/divisions — division mapping.
+ * `divisionIds` is the complete new set (at least one). Every distributor
+ * list/detail query is refreshed so the division columns pick the change up.
  */
-export function useUpdateDistributorCompanies() {
+export function useUpdateDistributorDivisions() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, companyIds }: { id: string; companyIds: string[] }) =>
-      updateDistributorCompanies(id, companyIds),
+    mutationFn: ({ id, divisionIds }: { id: string; divisionIds: string[] }) =>
+      updateDistributorDivisions(id, divisionIds),
     // `distributors.all` is the prefix of every list/detail key, so one
     // invalidation refreshes the table and both detail views.
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.distributors.all }),

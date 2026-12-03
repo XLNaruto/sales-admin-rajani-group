@@ -9,7 +9,7 @@ type FormField = keyof DistributorFormValues
  * covers the rest (`firm_name` → `firmName`, `credit_limit` → `creditLimit`…).
  */
 const API_TO_FORM: Record<string, FormField> = {
-  company_id: 'companyIds',
+  division_ids: 'divisionIds',
   taluka_of_agency_ids: 'agencyTalukaIds',
   retailers_local_market: 'retailersLocal',
   retailers_rural_market: 'retailersRural',

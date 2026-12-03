@@ -22,6 +22,11 @@ export const queryKeys = {
     /** GET /me/companies — the caller's tenants + the active selection. */
     list: () => [...queryKeys.company.all, 'list'] as const,
   },
+  productDivisions: {
+    all: ['product-divisions'] as const,
+    /** GET /product-divisions — every page, unfiltered. */
+    list: () => [...queryKeys.productDivisions.all, 'list'] as const,
+  },
   dashboard: {
     all: ['dashboard'] as const,
     kpis: () => [...queryKeys.dashboard.all, 'kpis'] as const,

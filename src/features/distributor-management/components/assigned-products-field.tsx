@@ -1,7 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   Controller,
-  useController,
   useFieldArray,
   useWatch,
   type Control,
@@ -15,6 +14,10 @@ import { Combobox } from "@/components/ui/combobox";
 import { Hint } from "@/components/common/hint";
 import { Field } from "@/features/beat-creation";
 import { useMainCategoryOptions } from "@/features/master-management";
+import {
+  companyIdsOfDivisions,
+  useProductDivisions,
+} from "@/features/product-divisions";
 import { useCompanyStore } from "@/stores/company-store";
 import {
   EMPTY_ASSIGNED_PRODUCT,
@@ -34,10 +37,11 @@ interface AssignedProductsFieldProps {
 
 /**
  * The distributor's "Assigned Products": repeatable rows of a main category and
- * a target quantity (units). Every fetched main category is offered; picking one
- * whose company isn't ticked in the form's Company field ticks it, since the API
- * rejects a category of an unselected company. A category can be picked in one
- * row only. Un-ticking a company drops the rows whose category belongs to it.
+ * a target quantity (units). The distributor's companies come from the product
+ * divisions picked in the form, and only main categories of those companies are
+ * offered — the API rejects any other. A category can be picked in one row only.
+ * When a division change drops a company, the rows whose category belongs to it
+ * are removed.
  */
 export function AssignedProductsField({
   control,
@@ -48,26 +52,21 @@ export function AssignedProductsField({
     control,
     name: "assignedProducts",
   });
-  const {
-    field: { value: watchedCompanyIds, onChange: setCompanyIds },
-  } = useController({ control, name: "companyIds" });
-  const companyIds = watchedCompanyIds ?? [];
+  const divisionIds = useWatch({ control, name: "divisionIds" }) ?? [];
+  const divisionKey = divisionIds.join(",");
+  const { divisions } = useProductDivisions();
+  // Companies of the selected divisions — the only ones categories may come from.
+  const companyIds = useMemo(
+    () => companyIdsOfDivisions(divisionKey ? divisionKey.split(",") : [], divisions),
+    [divisionKey, divisions],
+  );
   const rows = useWatch({ control, name: "assignedProducts" }) ?? [];
-  const { all, isLoading } = useMainCategoryOptions(companyIds);
+  const { options, all, isLoading } = useMainCategoryOptions(companyIds);
   const selectedCompanyName = useCompanyStore((s) => s.selectedCompanyName);
 
-  /** Pick a category for a row, ticking its company when it isn't yet. */
-  const pickCategory = (categoryId: string, onChange: (v: string) => void) => {
-    onChange(categoryId);
-    const companyId = all.find((c) => String(c.id) === categoryId)?.companyId;
-    if (companyId == null || companyIds.includes(String(companyId))) return;
-    setCompanyIds([...companyIds, String(companyId)]);
-    toast.info(`${selectedCompanyName ?? "The category's company"} added to Company`);
-  };
-
-  // Un-ticking a company → remove the rows whose category belongs to it. Only
-  // reacts to a company actually leaving the selection, so seeding the form
-  // (companies go from none to some) never touches the rows.
+  // A company leaving the selection (divisions changed) → remove the rows whose
+  // category belongs to it. Only reacts to a company actually leaving, so
+  // seeding the form (companies go from none to some) never touches the rows.
   const previousCompanies = useRef<string[]>(companyIds);
   useEffect(() => {
     const before = previousCompanies.current;
@@ -84,7 +83,7 @@ export function AssignedProductsField({
 
     remove(stale);
     toast.info(
-      `Removed ${stale.length} assigned ${stale.length === 1 ? "product" : "products"} of the un-ticked company`,
+      `Removed ${stale.length} assigned ${stale.length === 1 ? "product" : "products"} of a company no longer covered by the selected divisions`,
     );
     // `rows` / `all` are read at the moment the company changes — re-running
     // when they change on their own would be wrong.
@@ -100,7 +99,11 @@ export function AssignedProductsField({
 
   // Why the picker has nothing to offer, shown in place of its placeholder.
   const blockedReason =
-    !isLoading && all.length === 0 ? "No active main categories" : null;
+    divisionIds.length === 0
+      ? "Select a product division first"
+      : !isLoading && options.length === 0
+        ? "No main categories for the selected divisions"
+        : null;
 
   return (
     <Field
@@ -129,7 +132,7 @@ export function AssignedProductsField({
               const takenElsewhere = new Set(
                 rows.filter((_, i) => i !== index).map((r) => r.categoryId),
               );
-              const rowOptions = all
+              const rowOptions = options
                 .filter((c) => !takenElsewhere.has(String(c.id)))
                 .map((c) => ({ value: String(c.id), label: c.name }));
               return (
@@ -147,7 +150,7 @@ export function AssignedProductsField({
                       render={({ field }) => (
                         <Combobox
                           value={field.value ?? ""}
-                          onChange={(v) => pickCategory(v, field.onChange)}
+                          onChange={field.onChange}
                           options={rowOptions}
                           loading={isLoading}
                           placeholder={
@@ -214,7 +217,7 @@ export function AssignedProductsField({
             className="cursor-pointer"
             disabled={
               !!blockedReason ||
-              (!isLoading && rows.length >= all.length)
+              (!isLoading && rows.length >= options.length)
             }
             // No auto-focus: it would land on Target Quantity (the Combobox takes
             // no ref), and opening the category picker would then blur it and

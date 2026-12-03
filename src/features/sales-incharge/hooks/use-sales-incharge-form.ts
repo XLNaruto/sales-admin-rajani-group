@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { queryKeys } from "@/lib/query-keys";
+import { errorCode } from "@/lib/api-error";
+import { missingDivisionIds } from "@/features/product-divisions";
 import { encryptParams } from "@/lib/crypto";
 import { toastMutationError } from "@/lib/api-toast";
 import { useFormDraft } from "@/hooks/use-form-drafts";
@@ -64,6 +68,7 @@ const toDate = (v?: string) => {
  */
 export function useSalesInchargeForm(id?: string, draftId?: string) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const isEdit = !!id;
 
   const createSalesIncharge = useCreateSalesIncharge();
@@ -94,6 +99,11 @@ export function useSalesInchargeForm(id?: string, draftId?: string) {
     draftId,
     enabled: !isEdit,
     fileFields: SALES_INCHARGE_FILE_FIELDS,
+    // Drafts saved before divisions replaced companies have no `divisionIds`.
+    migrate: (values) => ({
+      ...values,
+      divisionIds: Array.isArray(values.divisionIds) ? values.divisionIds : [],
+    }),
     describe: (values) => ({
       label: values.name?.trim() || "Untitled sales incharge",
       summary: [values.mobile, values.email].filter(Boolean).join(" · "),
@@ -144,11 +154,33 @@ export function useSalesInchargeForm(id?: string, draftId?: string) {
     };
     // A 409 is a business-rule conflict the user can fix — most commonly
     // SALES_INCHARGE_EMAIL_TAKEN — so the API's own message is shown verbatim.
-    const onError = (error: unknown) =>
+    const onError = (error: unknown) => {
+      // A picked division was deleted after the dropdown loaded — drop it,
+      // reload the options and ask for a fresh pick.
+      const missing = missingDivisionIds(error);
+      if (missing) {
+        form.setValue(
+          "divisionIds",
+          values.divisionIds.filter((d) => !missing.includes(d)),
+        );
+        queryClient.invalidateQueries({ queryKey: queryKeys.productDivisions.all });
+        form.setError("divisionIds", {
+          type: "server",
+          message: "A selected product division no longer exists. Please pick again.",
+        });
+        return;
+      }
+      if (errorCode(error) === "VALIDATION_ERROR" && values.divisionIds.length === 0) {
+        form.setError("divisionIds", {
+          type: "server",
+          message: "Select at least one product division",
+        });
+      }
       toastMutationError(
         error,
         `Couldn't ${isEdit ? "update" : "create"} the sales incharge. Please try again.`,
       );
+    };
 
     if (isEdit && id) {
       const existing: SalesInchargeExistingFiles = {

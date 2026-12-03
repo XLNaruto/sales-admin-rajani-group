@@ -11,11 +11,12 @@ export const SALES_INCHARGE_FILE_FIELDS = ['profilePhoto', 'aadharFront', 'aadha
 export const salesInchargeSchema = z
   .object({
     name: z.string().min(2, 'Enter the name'),
-    // Company (tenant) ids as strings; persisted as the `company_id` array. A
-    // sales incharge can cover more than one. Sourced from `/me/companies`.
-    employerCompanies: z
+    // Product division ids as strings; sent as `division_ids`. The backend
+    // derives the incharge's companies from them. Sourced from
+    // GET /product-divisions.
+    divisionIds: z
       .array(z.string())
-      .min(1, 'Select at least one employer company'),
+      .min(1, 'Select at least one product division'),
     address: z.string().min(2, 'Enter the address'),
     dateOfBirth: z.string().min(1, 'Select date of birth'),
     marriageAnniversary: z.string().optional(),
@@ -70,7 +71,7 @@ export type SalesInchargeFormValues = z.infer<typeof salesInchargeSchema>
 
 export const salesInchargeDefaults: Partial<SalesInchargeFormValues> = {
   name: '',
-  employerCompanies: [],
+  divisionIds: [],
   address: '',
   dateOfBirth: '',
   marriageAnniversary: '',

@@ -26,8 +26,13 @@ export const endpoints = {
     /** POST to switch which company (tenant) the caller operates as. */
     SELECT_COMPANY: '/sales-incharge-admin/me/company/select',
   },
+  /** Product divisions — the Sales Incharge / Distributor forms' dropdown. */
+  PRODUCT_DIVISIONS: {
+    /** Paginated (`page_size` ≤ 100); `?search=` filters by name. */
+    LIST: '/sales-incharge-admin/product-divisions',
+  },
   SALES_INCHARGE: {
-    LIST: '/sales-incharge-admin/sales-incharges',
+    LIST:'/sales-incharge-admin/sales-incharges',
     /**
      * Lightweight `id` + display-name feed for a rep dropdown on another screen
      * (journey planning, beat allocation, the request toolbars). Needs only
@@ -79,9 +84,12 @@ export const endpoints = {
     STATUS: (id: string | number) => `/sales-incharge-admin/distributors/${id}/status`,
     ONBOARDING: (id: string | number) =>
       `/sales-incharge-admin/distributors/${id}/onboarding`,
-    /** Company mapping — replaces the distributor's whole company (tenant) set. */
-    COMPANIES: (id: string | number) =>
-      `/sales-incharge-admin/distributors/${id}/companies`,
+    /**
+     * Division mapping — replaces the distributor's whole product-division set
+     * (at least one). The backend derives the companies from the divisions.
+     */
+    DIVISIONS: (id: string | number) =>
+      `/sales-incharge-admin/distributors/${id}/divisions`,
     DELETE: (id: string | number) => `/sales-incharge-admin/distributors/${id}`,
     OFFICE_IMAGES_PRESIGN: '/sales-incharge-admin/distributors/office-images/presign',
     GODOWN_IMAGES_PRESIGN: '/sales-incharge-admin/distributors/godown-images/presign',

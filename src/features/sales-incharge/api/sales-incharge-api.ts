@@ -210,9 +210,10 @@ function buildScalarBody(
     email: str(values.email),
     status,
     employee_code: preserved?.employeeCode ?? null,
-    // Every company (tenant) this incharge covers. The API replaces the whole
-    // selection with what's sent, so the full list goes on every save.
-    company_id: values.employerCompanies
+    // Every product division this incharge covers. The API replaces the whole
+    // selection with what's sent, so the full list goes on every save. The
+    // backend derives `company_id` from these — it is never sent.
+    division_ids: values.divisionIds
       .map((id) => intId(id))
       .filter((id): id is number => id != null),
     // The selected designation id from the dropdown (falls back to preserved).
@@ -275,8 +276,9 @@ export async function fetchSalesIncharge(id: string): Promise<{
     const r = salesInchargeDetailSchema.parse(raw)
     const values: SalesInchargeFormValues = {
       name: r.display_name,
-      // Seed the employer-company multi-select from the record's company ids.
-      employerCompanies: r.company_id.map(String),
+      // Seed the division multi-select. Records created before divisions
+      // existed come back with `[]` and must pick one before saving.
+      divisionIds: r.division_ids.map(String),
       address: r.address ?? '',
       dateOfBirth: r.birth_date ?? '',
       marriageAnniversary: r.marriage_anniversary ?? '',

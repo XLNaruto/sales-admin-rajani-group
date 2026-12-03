@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { queryKeys } from "@/lib/query-keys";
+import { missingDivisionIds } from "@/features/product-divisions";
 import { toastMutationError } from "@/lib/api-toast";
 import { toasterrormsg } from "@/lib/toast";
 import { errorCode, getApiErrorMessage } from "@/lib/api-error";
@@ -116,7 +119,7 @@ function toInput(values: DistributorFormValues): DistributorCreateInput {
     multipleLogin: optValue(values.multipleLogin),
     email: values.email,
     status: values.status,
-    companyIds: values.companyIds ?? [],
+    divisionIds: values.divisionIds ?? [],
     // Location & coverage
     officeAddress: values.officeAddress,
     godownAddress: str(values.godownAddress),
@@ -190,6 +193,7 @@ function toInput(values: DistributorFormValues): DistributorCreateInput {
  */
 export function useDistributorForm(id?: string, draftId?: string) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const isEdit = !!id;
 
   const createDistributor = useCreateDistributor();
@@ -225,8 +229,10 @@ export function useDistributorForm(id?: string, draftId?: string) {
     enabled: !isEdit,
     fileFields: DISTRIBUTOR_FILE_FIELDS,
     // Drafts saved before Assigned Products became a list hold free text there.
+    // Drafts saved before divisions replaced companies have no `divisionIds`.
     migrate: (values) => ({
       ...values,
+      divisionIds: Array.isArray(values.divisionIds) ? values.divisionIds : [],
       assignedProducts: Array.isArray(values.assignedProducts)
         ? values.assignedProducts
         : [],
@@ -293,6 +299,22 @@ export function useDistributorForm(id?: string, draftId?: string) {
       // DISTRIBUTOR_CODE_TAKEN — so surface the API's own message verbatim
       // instead of the generic retry copy.
       const onError = (error: unknown) => {
+        // A picked division was deleted after the dropdown loaded — drop it,
+        // reload the options and ask for a fresh pick.
+        const missing = missingDivisionIds(error);
+        if (missing) {
+          setValue(
+            "divisionIds",
+            values.divisionIds.filter((d) => !missing.includes(d)),
+          );
+          queryClient.invalidateQueries({ queryKey: queryKeys.productDivisions.all });
+          form.setError("divisionIds", {
+            type: "server",
+            message: "A selected product division no longer exists. Please pick again.",
+          });
+          scrollToFirstError();
+          return;
+        }
         // Assigned-product rule violations name a category — pin the message
         // on that row instead of a detached toast.
         const row = assignedProductErrorRow(error, values.assignedProducts);

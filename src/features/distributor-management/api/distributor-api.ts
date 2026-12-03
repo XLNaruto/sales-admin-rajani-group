@@ -6,7 +6,7 @@ import { presignResponseSchema, putToStorage, uploadFiles } from '@/lib/upload'
 import {
   distributorDetailSchema,
   distributorListResponseSchema,
-  distributorCompaniesResponseSchema,
+  distributorDivisionsResponseSchema,
   distributorOptionsResponseSchema,
   type AssignedProductRow,
   type DistributorOwnerRow,
@@ -85,7 +85,8 @@ function toDistributor(row: DistributorRow): Distributor {
     status: row.status as DistributorStatus,
     onboardingStatus: row.onboarding_status,
     companyIds: row.company_id?.map(String) ?? undefined,
-    companyNames: row.company_names ?? undefined,
+    divisionIds: row.division_ids?.map(String) ?? undefined,
+    divisionNames: row.division_names ?? undefined,
     // Fields not returned by the list endpoint — filled on the detail screen.
     officeAddress: '',
     stateId: '',
@@ -250,9 +251,10 @@ const mergePath = (existing: string | undefined, fresh: string[]): string | unde
 function buildScalarBody(input: DistributorCreateInput) {
   return {
     status: input.status,
-    // Companies (tenants) the distributor belongs to — several are allowed, and
-    // the array replaces whatever was attached before.
-    company_id: (input.companyIds ?? [])
+    // Product divisions the distributor covers — the array replaces whatever
+    // was attached before. The backend derives `company_id` from these, so
+    // it is never sent.
+    division_ids: input.divisionIds
       .map(Number)
       .filter((n) => Number.isFinite(n) && n > 0),
     firm_name: input.firmName,
@@ -372,7 +374,7 @@ export async function fetchDistributor(id: string): Promise<{
       multipleLogin: r.multiple_login_allowed == null ? undefined : r.multiple_login_allowed ? 'yes' : 'no',
       email: r.email ?? '',
       status: r.status as DistributorFormValues['status'],
-      companyIds: (r.company_id ?? []).map(String),
+      divisionIds: (r.division_ids ?? []).map(String),
       officeAddress: r.office_address ?? '',
       godownAddress: r.godown_address ?? '',
       homeAddress: r.home_address ?? '',
@@ -462,7 +464,7 @@ export async function fetchDistributorDetail(id: string): Promise<DistributorDet
       communicationMobile: r.communication_mobile ?? null,
       multipleLogin: r.multiple_login_allowed ?? null,
       email: r.email ?? null,
-      companyNames: r.company_names ?? [],
+      divisionNames: r.division_names ?? [],
 
       officeAddress: r.office_address ?? null,
       godownAddress: r.godown_address ?? null,
@@ -550,28 +552,27 @@ export async function deleteDistributor(id: string): Promise<void> {
 
 /** PATCH /sales-incharge-admin/distributors/{id}/status — change the lifecycle status. */
 /**
- * PATCH /sales-incharge-admin/distributors/{id}/companies — company mapping.
- * The body carries the *complete* new set of company ids: it replaces whatever
- * was attached before, and `[]` clears the mapping entirely. The server also
- * drops assigned products whose category belongs to a removed company. Returns
- * the mapping and the surviving assigned products as the server stored them.
+ * PATCH /sales-incharge-admin/distributors/{id}/divisions — division mapping.
+ * The body carries the *complete* new set of division ids (at least one): it
+ * replaces whatever was attached before. The server derives the companies from
+ * the divisions and drops the targets and assigned products of a company no
+ * longer covered. Returns the mapping and the surviving assigned products.
  */
-export async function updateDistributorCompanies(
+export async function updateDistributorDivisions(
   id: string,
-  companyIds: string[],
-): Promise<{ ids: string[]; names: string[]; assignedProducts: AssignedProduct[] }> {
+  divisionIds: string[],
+): Promise<{ divisionIds: string[]; assignedProducts: AssignedProduct[] }> {
   try {
-    const raw = await http.patch<unknown>(endpoints.DISTRIBUTOR.COMPANIES(id), {
-      company_id: companyIds.map(Number).filter((n) => Number.isFinite(n)),
+    const raw = await http.patch<unknown>(endpoints.DISTRIBUTOR.DIVISIONS(id), {
+      division_ids: divisionIds.map(Number).filter((n) => Number.isFinite(n) && n > 0),
     })
-    const res = distributorCompaniesResponseSchema.parse(raw)
+    const res = distributorDivisionsResponseSchema.parse(raw)
     return {
-      ids: res.company_id?.map(String) ?? [],
-      names: res.company_names ?? [],
+      divisionIds: res.division_ids?.map(String) ?? [],
       assignedProducts: toAssignedProducts(res.assigned_products),
     }
   } catch (error) {
-    throw asApiError(error, 'Failed to update the company mapping.')
+    throw asApiError(error, 'Failed to update the division mapping.')
   }
 }
 

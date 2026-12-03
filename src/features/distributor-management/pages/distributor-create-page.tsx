@@ -17,7 +17,8 @@ import { OwnerPartnersField } from "../components/owner-partners-field";
 import { AssignedProductsField } from "../components/assigned-products-field";
 import { useDistributorForm } from "../hooks/use-distributor-form";
 import { DISTRIBUTOR_DRAFT_KEY } from "../lib/distributor-form";
-import { useCompanies, useRedirectOnCompanySwitch } from "@/features/company";
+import { useRedirectOnCompanySwitch } from "@/features/company";
+import { useProductDivisions } from "@/features/product-divisions";
 import {
   useRoutes,
   usePaymentConditions,
@@ -103,13 +104,9 @@ export function DistributorCreatePage({ data }: DistributorCreatePageProps) {
 
   // Cascading geography masters — each level is a scroll-lazy, server-searched
   // dropdown scoped to its parent's id.
-  // Company (tenant) options — the companies the caller belongs to (GET
-  // /me/companies). A distributor can be attached to more than one.
-  const companies = useCompanies();
-  const companyOptions = (companies.data?.companies ?? []).map((c) => ({
-    value: String(c.id),
-    label: c.name,
-  }));
+  // Product-division options (GET /product-divisions, every page loaded). A
+  // distributor can cover several; the backend derives its companies from them.
+  const divisions = useProductDivisions();
 
   // Payment-condition master — same shape as product divisions: a small list
   // fetched whole and searched in-place. The form holds the picked row's id,
@@ -327,24 +324,28 @@ export function DistributorCreatePage({ data }: DistributorCreatePageProps) {
           </Field>
 
           <Field
-            label="Company"
-            hint="A distributor can be attached to more than one company"
+            label="Product Division"
+            hint="A distributor can cover more than one product division"
             error={
-              errors.companyIds?.message ?? errors.companyIds?.root?.message
+              errors.divisionIds?.message ?? errors.divisionIds?.root?.message
             }
           >
             <Controller
               control={control}
-              name="companyIds"
+              name="divisionIds"
               render={({ field }) => (
                 <MultiSelect
                   value={field.value ?? []}
                   onChange={field.onChange}
-                  options={companyOptions}
+                  options={divisions.options}
                   placeholder={
-                    companies.isLoading ? "Loading…" : "Select companies…"
+                    divisions.isLoading
+                      ? "Loading…"
+                      : divisions.isError
+                        ? "Couldn't load product divisions"
+                        : "Select product divisions…"
                   }
-                  searchPlaceholder="Search company"
+                  searchPlaceholder="Search division"
                 />
               )}
             />

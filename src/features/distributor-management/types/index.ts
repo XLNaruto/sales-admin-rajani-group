@@ -63,8 +63,10 @@ export interface Distributor {
   onboardingStatus: DistributorOnboardingStatus
   /** Company (tenant) ids the distributor is attached to (`company_id`). */
   companyIds?: string[]
-  /** Company names resolved by the list endpoint (`company_names`). */
-  companyNames?: string[]
+  /** Product division ids the distributor covers (`division_ids`). */
+  divisionIds?: string[]
+  /** Division names resolved by the list endpoint (`division_names`). */
+  divisionNames?: string[]
 
   // --- Location & coverage ---
   officeAddress: string
@@ -133,10 +135,10 @@ export interface DistributorCreateInput {
   email: string
   status: DistributorStatus
   /**
-   * Selected company (tenant) ids — a distributor can belong to several. Held
-   * as strings by the form; sent to the API as the numeric `company_id` array.
+   * Selected product division ids. Held as strings by the form; sent as the
+   * numeric `division_ids` array. The backend derives `company_id` from them.
    */
-  companyIds?: string[]
+  divisionIds: string[]
 
   // --- Location & coverage ---
   officeAddress: string
@@ -231,8 +233,8 @@ export interface DistributorDetailView {
   communicationMobile: string | null
   multipleLogin: boolean | null
   email: string | null
-  /** Names of the companies (tenants) this distributor is attached to. */
-  companyNames: string[]
+  /** Names of the product divisions this distributor covers. */
+  divisionNames: string[]
 
   // --- Location & coverage ---
   officeAddress: string | null

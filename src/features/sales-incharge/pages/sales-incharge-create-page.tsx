@@ -3,7 +3,8 @@ import { ArrowLeft, User, Landmark, IdCard } from "lucide-react";
 import { decryptParams } from "@/lib/crypto";
 import { errorStatus, getApiErrorMessage } from "@/lib/api-error";
 import { mediaUrl } from "@/lib/media";
-import { useCompanies, useRedirectOnCompanySwitch } from "@/features/company";
+import { useRedirectOnCompanySwitch } from "@/features/company";
+import { useProductDivisions } from "@/features/product-divisions";
 import { PageHeader } from "@/components/common/page-header";
 import { DraftsButton } from "@/components/common/drafts-button";
 import { FormSection } from "@/components/common/form-section";
@@ -75,14 +76,9 @@ export function SalesInchargeCreatePage({
   // search box query is sent to the API, not filtered client-side.
   const designationSelect = useDesignationSelect();
 
-  // Employer-company options — the tenants the caller belongs to (GET
-  // /me/companies). Small list, so the combobox filters client-side.
-  const companies = useCompanies();
-  const companyOptions =
-    companies.data?.companies.map((c) => ({
-      value: String(c.id),
-      label: c.name,
-    })) ?? [];
+  // Product-division options (GET /product-divisions, every page loaded). The
+  // combobox filters client-side.
+  const divisions = useProductDivisions();
 
   const title = isEdit ? "Edit Sales Incharge" : "Create Sales Incharge";
   const description = isEdit
@@ -205,26 +201,29 @@ export function SalesInchargeCreatePage({
             <Input placeholder="e.g. Ramesh Yadav" {...register("name")} />
           </Field>
 
-          {/* One incharge can cover several companies — the API replaces the
-              whole `company_id` list with whatever is selected here. */}
+          {/* One incharge can cover several divisions — the API replaces the
+              whole `division_ids` list with whatever is selected here, and
+              works out the companies from them. */}
           <Field
-            label="Employer Companies"
-            error={errors.employerCompanies?.message}
+            label="Product Divisions"
+            error={errors.divisionIds?.message}
           >
             <Controller
               control={control}
-              name="employerCompanies"
+              name="divisionIds"
               render={({ field }) => (
                 <MultiSelect
                   value={field.value ?? []}
                   onChange={field.onChange}
-                  options={companyOptions}
+                  options={divisions.options}
                   placeholder={
-                    companies.isLoading
-                      ? "Loading companies…"
-                      : "Select employer companies"
+                    divisions.isLoading
+                      ? "Loading product divisions…"
+                      : divisions.isError
+                        ? "Couldn't load product divisions"
+                        : "Select product divisions"
                   }
-                  searchPlaceholder="Search company"
+                  searchPlaceholder="Search division"
                 />
               )}
             />

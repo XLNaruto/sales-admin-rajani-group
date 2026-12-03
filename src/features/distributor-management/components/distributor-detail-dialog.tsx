@@ -241,11 +241,11 @@ export function DistributorDetailDialog({ id, onClose }: Props) {
                   value={yesNo(data.multipleLogin)}
                 />
                 <Field
-                  label="Companies"
+                  label="Product Divisions"
                   value={
-                    data.companyNames.length > 0 ? (
+                    data.divisionNames.length > 0 ? (
                       <div className="flex flex-wrap gap-1">
-                        {data.companyNames.map((name) => (
+                        {data.divisionNames.map((name) => (
                           <Badge
                             key={name}
                             variant="outline"

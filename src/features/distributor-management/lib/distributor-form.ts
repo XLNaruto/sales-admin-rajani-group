@@ -114,9 +114,10 @@ export const distributorSchema = z.object({
   status: z.enum(['active', 'inactive', 'suspended'], {
     message: 'Select the distributor status',
   }),
-  // Companies (tenants) this distributor is attached to — several are allowed.
-  // Option values are stringified ids from GET /me/companies; sent as `company_id`.
-  companyIds: z.array(z.string()).min(1, 'Select at least one company'),
+  // Product divisions this distributor covers — several are allowed. Option
+  // values are stringified ids from GET /product-divisions; sent as
+  // `division_ids`. The backend derives the companies from them.
+  divisionIds: z.array(z.string()).min(1, 'Select at least one product division'),
 
   // --- Location & coverage ---
   officeAddress: z.string().trim().min(1, 'Enter the office address'),
@@ -214,7 +215,7 @@ export const distributorDefaults: Partial<DistributorFormValues> = {
   communicationMobile: '',
   email: '',
   status: 'active',
-  companyIds: [],
+  divisionIds: [],
   officeAddress: '',
   godownAddress: '',
   homeAddress: '',
