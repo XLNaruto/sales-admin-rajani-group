@@ -102,8 +102,11 @@ function runs(text, base = {}) {
       const j = text.indexOf("`", i + 1);
       if (j > i) {
         flush();
-        out.push(new TextRun({ text: text.slice(i + 1, j), font: MONO, size: size - 1, bold, italics: ital, color: base.color === "FFFFFF" ? base.color : CODE_TEXT,
-          shading: { type: ShadingType.CLEAR, color: "auto", fill: CODE_FILL } }));
+        // On a dark fill (table header, white text) the light code shading would leave white-on-light-grey,
+        // so there the code span keeps the white text and drops its own background.
+        const onDark = base.color === "FFFFFF";
+        out.push(new TextRun({ text: text.slice(i + 1, j), font: MONO, size: size - 1, bold, italics: ital, color: onDark ? base.color : CODE_TEXT,
+          ...(onDark ? {} : { shading: { type: ShadingType.CLEAR, color: "auto", fill: CODE_FILL } }) }));
         i = j + 1; continue;
       }
     }
