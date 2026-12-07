@@ -1,0 +1,44 @@
+Daily Summary is a read-only, one-row-per-sales-incharge report for a single day in the selected company: attendance, first call, call counters, productivity, primary and secondary order value and beats. Every figure comes from the backend. Each row links to the rep's day trail on the Live Map and to a second screen, Sales Details, which lists the rep's calls and orders for that day. Both screens keep their whole state in the `?data=` param, and both routes sit under the layout route `src/routes/_authenticated/daily-summary/route.tsx`, whose guard is `requirePermission(…, 'daily-summary:read')` (`DAILY_SUMMARY_PERMISSION`). That key is also the sidebar grant. There is no `daily-summary:list` key.
+
+**Daily Summary (`/daily-summary`)**
+
+**Purpose:** Lists every sales incharge's day for one date, with date, region and day-type filters, search, server-side sorting and paging.
+
+**How it works:**
+- Files: `features/daily-summary/pages/daily-summary-page.tsx`, state in `hooks/use-daily-summary-screen.ts`, query hook `useDailySummaries` in `api/use-daily-summary.ts`, fetcher `fetchDailySummaries` in `api/daily-summary-api.ts`, wire schema `dailySummaryResponseSchema` in `schemas.ts`, helpers in `lib/daily-summary-format.ts`.
+- The `?data=` token carries `{ date, stateId, stateName, type, search, page, pageSize, sortBy, sortOrder }`. Every filter change rewrites it with `navigate({ replace: true })`, so filter changes do not add history entries. Every change except paging resets `page` to 1. Invalid token values fall back to defaults: `date` = today in IST (`todayIST()`, also used when the token's date is in the future), `page` 1, `pageSize` 50 (allowed 20, 50 and 100), no tab, no sort.
+- List: GET `/sales-incharge-admin/daily-summary` (`date`, `state_id`, `type`, `search`, `page`, `page_size`, `sort_by`, `sort_order`). `state_id` is sent as a number. An empty `search` is omitted. `sort_order` is sent only with `sort_by`. Rows arrive under `daily_summaries`. Query key: `queryKeys.dailySummary.list(params)`, with `placeholderData: keepPreviousData`.
+- Date: `DayStepper` with previous and next buttons (`shiftTracked(date, ±1)`), a picker capped at today (`max`), and the label from `trackedDateLabel` ("Mon, 04 Aug"). `selectDate` ignores an empty date, the current date and any date after today.
+- Region: a `Combobox` of states from the location feature's `useStateSelect` (GET `/sales-incharge-admin/states`, infinite, sorted by name ascending), with an "All" option (`value` `all`, which clears `stateId`). The state's name is saved in the token as `stateName`, so the trigger can show it before the options load.
+- Tabs (`DAILY_SUMMARY_TABS`) send `type`: All (no `type`), `retailing`, `joint_working` ("Manager JointWorking"), `official_work`, `absent`, `leave`, `holiday`, `weekly_off`. `joint_working` filters on the server's `is_joint_working`. It is not a day type.
+- Search: the `FilterBar` box ("Search by employee name / employee code") is the only local state. After a 300 ms debounce (`useDebouncedValue`), the text is trimmed, cut to 200 characters (`SEARCH_MAX`) and written to the token. Reset clears only the search box.
+- Sorting is server-side on `sales_incharge_name` (Field User), `log_in_at`, `first_call_at`, `tc`, `pc`, `productivity_percentage` and `net_value` (`SORT_COLUMNS` also allows `employee_code`). A different column starts at `desc`. Clicking the same column again toggles between `desc` and `asc`. The table's own asc → desc → off cycle is not used.
+- Columns: Action and Field User are pinned on the left. The other columns are Type (`DAY_TYPE_LABEL`), Log In, First Call, TC, PC, Productivity(%), Total Physical Calls, Primary Net Value (`net_value`), Primary Orders, Secondary Net Value, Secondary Orders, Secondary Lines, Selected Journey Point of Sale (`counters.sc`), Log Out Time, Selected Beat and Selected JW User. Times are shown in IST (`timeIST`, `hh:mm AM`). Log Out Time shows "Day Not Ended" when `log_out_at` is null and `is_day_open` is true. An empty text value shows "N/A". Wire counters that are missing parse to `0`.
+- `formatNetValue(rupees)` formats both net-value columns, with a `₹` prefix. Zero shows as `0`. If the value, rounded to one decimal, is at least `100000`, it shows as `rupees / 100000` with two decimals and the suffix ` Lac` (`1.52 Lac`). Smaller values use `en-IN` grouping with at most one decimal (`15,071.8`).
+- Rows themselves cannot be clicked. The Action column has two buttons:
+  - Map (shown only when `useCan().can('live-day:read')`, `LIVE_DAY_PERMISSION`) navigates with a history push to `/journey/live-day?data=` with `{ id, date, from: 'daily-summary', backData }`. `backData` is this screen's own token, so the Day Trail's Back button returns to the same view.
+  - Sales Details navigates with a history push to `/daily-summary/sales-details?data=` with `{ id, date, name, code, backData }`. It needs no key beyond the route's.
+- A `403` with `COMPANY_NOT_SELECTED` opens the company picker (`useOpenCompanyPickerOnError`). Any other 403 renders `Forbidden`. A load error is shown in the table's empty state using the error's message.
+
+### Sales Details
+
+**Sales Details (`/daily-summary/sales-details`)**
+
+**Purpose:** Shows one rep's calls and orders on one day, in time order, with whole-day totals and the month-to-date net sales above them.
+
+**How it works:**
+- Files: `features/daily-summary/pages/sales-details-page.tsx`, state in `hooks/use-sales-details-screen.ts`, table `components/sales-details-table.tsx`, query hook `useDailySummarySalesDetails`, fetcher `fetchSalesDetails`, schema `salesDetailsResponseSchema`. The screen has no sidebar item, and opening it needs only `daily-summary:read`.
+- The token carries `{ id, date, name, code, type, page, pageSize, backData }`. Date, filter and paging changes rewrite it with `replace: true` and keep the other values, including `backData`. Defaults: `date` = today in IST (also used for a future date), `type` `all`, `page` 1, `pageSize` 20 (allowed 20, 50 and 100).
+- Data: GET `/sales-incharge-admin/daily-summary/sales-details` (`sales_incharge_id`, `date`, `type`, `page`, `page_size`). `sales_incharge_id` is sent as a number, and `type` is always sent (`all`, `visit` or `order`). Rows arrive under `sales_details`. Query key: `queryKeys.dailySummary.salesDetails(params)`, with `keepPreviousData`. The query stays idle when the token has no `id`.
+- Header: the rep's name (the response's `sales_incharge_name`, or the token's `name` while loading or on a 404), the token's `code`, "Sales Details · <date label>", a `RefreshControl`, a `DayStepper` capped at today, and a Back link to `/daily-summary` with `backData` as its `?data=`, which restores the list exactly.
+- Four figure cards. They come from the response's `day_totals` and the MTD fields, which cover the whole day or month whatever the page or filter:
+  - Day Quantity: `quantity` units, with `std_quantity` std units below it.
+  - Day Value: `value`, with `Discount` (`discount`) below it.
+  - Day Net Sales: `net_sales`.
+  - MTD Net Sales: `mtd_net_sales`, titled "(from d MMM)" when `mtd_from` is present, with `mtd_primary_net_sales` and `mtd_secondary_net_sales` below it.
+  - Amounts use `formatAmount` (`en-IN`, two decimals) with a `₹` prefix. Quantities use `formatQty` (at most two decimals).
+- Filter chips (`SALES_DETAILS_FILTERS`): All, Visit and Order. They set `type` and send the screen back to page 1. The server filters the rows, and `total` follows the filter.
+- Table columns: Time (IST) with a kind badge, Beat, Outlet (`party_name` with a Retailer or Distributor badge), Call Type (`in_turn` "In turn", `out_of_turn` "Out of turn", `telephonic` "Telephonic"), OVT, Productive, Qty (Unit), Qty (Std Unit), Value, Discount and Net Sales. The table is server-paged and has no totals footer. Table amounts show `₹0` for zero.
+- Row mapping (`toSalesDetailsRow`): the row key is `v<visit_id>`, else `o<first order_id>`, else `i<index>`. `isOvt` is `is_ovt`, or `call_type === 'out_of_turn'` when `is_ovt` is absent. An unknown `call_type` or `party_type` becomes `null`.
+- `salesDetailsRowKind(row)` sets the badge from `visit_id` and `order_ids` only, never from `is_productive` (which ignores the company): visit and orders → `visit_and_order` ("Visit + Order"), visit with no orders → `visit_only` ("Visit only"), no visit → `order_only` ("Order only"). A `visit_only` row shows its zero figures in muted text.
+- A 404 with code `SALES_INCHARGE_NOT_FOUND` (`repMissing`), or a token with no `id`, shows the empty state "This sales incharge isn't in the selected company" with the Back link, and hides the stepper and refresh controls. Any other error shows "Couldn't load the sales details" with a Try again button (`refetch`). The 403 handling matches Daily Summary.
