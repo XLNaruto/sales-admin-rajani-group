@@ -13,7 +13,7 @@ this document alone. Deliver it as a single Word file.
 
 - **Project name:** `Sales Admin Portal — Rajani Group`
 - **Scope:** `the whole React app in ./src (every routed screen under src/routes)`
-- **Output path:** `./docs/Sales-Admin-Portal-Technical-Reference.docx`
+- **Output path:** `./docs/Rajani-Group-Sales-Admin-Portal-Technical-Reference.docx`
 
 Do not use the word "handover" anywhere — not in the file name and not in the
 document's content (headings, body text, footnotes, or the table of contents).

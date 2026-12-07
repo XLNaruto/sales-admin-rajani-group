@@ -65,12 +65,12 @@ const SECTIONS = requestedSections.length
       return requestedSections.map((req) => {
         const s = ALL_SECTIONS.find((x) => x.h === req || bareTitle(x.h) === bareTitle(req));
         if (!s) throw new Error("DOC_SECTION_FILTER: unknown section " + req);
-        if (s.h === "Overview") return { ...s, lines: [...s.lines, "", "This is a partial edition: it contains only the sections listed on the contents page. Every screen is documented in `docs/Sales-Admin-Portal-Technical-Reference.docx`."] };
+        if (s.h === "Overview") return { ...s, lines: [...s.lines, "", "This is a partial edition: it contains only the sections listed on the contents page. Every screen is documented in `docs/Rajani-Group-Sales-Admin-Portal-Technical-Reference.docx`."] };
         return /^\d+\.\s/.test(s.h) ? { ...s, h: `${++n}. ${bareTitle(s.h)}` } : s;
       });
     })()
   : ALL_SECTIONS;
-const DOCUMENT_TITLE = process.env.DOC_TITLE || "Sales Admin Portal — Technical Reference";
+const DOCUMENT_TITLE = process.env.DOC_TITLE || "Rajani Group Sales Admin Portal — Technical Reference";
 
 // ---------- styling constants ----------
 // Arial / Courier New: LibreOffice substitutes the metric-compatible Liberation Sans / Mono,

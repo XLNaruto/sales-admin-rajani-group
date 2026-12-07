@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Rebuilds ../Sales-Admin-Portal-Technical-Reference.docx from fragments/*.md.
+# Rebuilds ../Rajani-Group-Sales-Admin-Portal-Technical-Reference.docx from fragments/*.md.
 # Two passes: the first render finds each heading's page, the second writes those numbers into the contents page.
 # Needs: node, python3, LibreOffice (soffice), poppler-utils (pdfinfo, pdftotext).
 set -euo pipefail
 cd "$(dirname "$0")"
-OUT="${OUT:-../Sales-Admin-Portal-Technical-Reference.docx}"
+OUT="${OUT:-../Rajani-Group-Sales-Admin-Portal-Technical-Reference.docx}"
 [ -d node_modules/docx ] || npm install --no-audit --no-fund --silent
 
 tmp="$(mktemp -d)"
