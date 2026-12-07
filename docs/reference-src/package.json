@@ -1,8 +1,0 @@
-{
-  "name": "sales-admin-technical-reference",
-  "private": true,
-  "description": "Builds ../Sales-Admin-Portal-Technical-Reference.docx from fragments/*.md",
-  "dependencies": {
-    "docx": "^9.5.1"
-  }
-}
