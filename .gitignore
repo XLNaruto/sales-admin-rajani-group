@@ -33,3 +33,5 @@ src/routeTree.gen.ts
 *.sw?
 
 /docs
+
+CODEBASE-GUIDE.md

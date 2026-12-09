@@ -518,7 +518,7 @@ export function AllocationEditor({
         />
 
         <BucketPanel
-          title="Distributor Days"
+          title="Retailing"
           icon={Truck}
           blurb="Days per distributor — the unit field time comes in. He picks which of that distributor's beats to work, and on which dates."
           emptyCopy="No distributors allocated — nothing says where he is meant to sell this month."
