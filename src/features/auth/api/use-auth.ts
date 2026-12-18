@@ -3,6 +3,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { useCompanyStore } from '@/stores/company-store'
 import { disconnectSocket } from '@/lib/realtime'
 import { clearAllDrafts } from '@/lib/form-drafts'
+import { queryClient } from '@/lib/query-client'
 import { logoutRequest, passwordLogin } from './auth-api'
 import type { AuthSession, LoginCredentials } from '../types'
 
@@ -21,7 +22,11 @@ export function useLogin() {
 
   return useMutation<AuthSession, Error, LoginInput>({
     mutationFn: ({ username, password }) => passwordLogin({ username, password }),
-    onSuccess: ({ user, token, refreshToken }, { remember }) => {
+    onSuccess: async ({ user, token, refreshToken }, { remember }) => {
+      // Query keys are shared across accounts. Drop the previous session's
+      // cached server data before establishing this session.
+      await queryClient.cancelQueries()
+      queryClient.removeQueries()
       setSession(user, token, refreshToken, { remember })
     },
   })
@@ -40,7 +45,11 @@ export function useLogout() {
       // Best-effort revoke; never block local logout on it.
       await Promise.allSettled([logoutRequest(refreshToken)])
     },
-    onSettled: () => {
+    onSettled: async () => {
+      // Prevent cached data from a signed-out account being shown to the next
+      // account that signs in on this shared QueryClient.
+      await queryClient.cancelQueries()
+      queryClient.removeQueries()
       logout()
       clearCompany()
       // Unsubmitted drafts hold PII (names, mobiles, Aadhaar) — don't leave
