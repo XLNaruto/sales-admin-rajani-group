@@ -444,7 +444,10 @@ export function useJourneyPlan(data?: string) {
   const allocatableActivityIds = useMemo(
     () =>
       new Set(
-        (options.data?.activities ?? []).map((activity) => String(activity.activityId)),
+        (options.data?.activities ?? [])
+          // Retailing is allocated by DISTRIBUTOR, never as an activity bucket.
+          .filter((activity) => activity.allocatesBy === 'activity')
+          .map((activity) => String(activity.activityId)),
       ),
     [options.data?.activities],
   )

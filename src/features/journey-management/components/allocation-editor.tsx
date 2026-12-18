@@ -274,20 +274,59 @@ export function AllocationEditor({
    * refuses. A second row for the same activity is reached by giving the first
    * one a city, which is exactly the order the model wants.
    */
+  /**
+   * The activity allocated BY DISTRIBUTOR — Retailing. Picked off
+   * `allocates_by`, never off the code. Its card is one per plan and is saved
+   * as `distributor_allocations`, never as an activity bucket.
+   */
+  const retailingActivity = useMemo(
+    () => options?.activities.find((activity) => activity.allocatesBy === 'distributor'),
+    [options?.activities],
+  )
+
+  /**
+   * The Retailing card is on screen whenever it holds a distributor, and also
+   * once the admin has added it (or emptied it row by row) — an empty card is
+   * still "Retailing, distributors to come", until the card itself is deleted.
+   */
+  const [retailingOpen, setRetailingOpen] = useState(false)
+  const showRetailing = distributorBuckets.length > 0 || retailingOpen
+
+  const deleteRetailing = () => {
+    setRetailingOpen(false)
+    onChangeDistributors([])
+  }
+
+  const changeDistributors = (next: BucketDraft[]) => {
+    // Removing the last row keeps the card; only its bin removes it.
+    if (next.length === 0) setRetailingOpen(true)
+    onChangeDistributors(next)
+  }
+
   const addableActivities = useMemo<ComboboxOption[]>(() => {
     const cityless = new Set(
       activityBuckets.filter((row) => !row.cityId).map((row) => row.id),
     )
+    // In the order the API returns them — nothing here is hardcoded.
     return (options?.activities ?? [])
-      .filter((activity) => !cityless.has(String(activity.activityId)))
+      .filter((activity) =>
+        activity.allocatesBy === 'distributor'
+          ? !showRetailing
+          : !cityless.has(String(activity.activityId)),
+      )
       .map((activity) => ({
         label: activity.name,
         value: String(activity.activityId),
         // Most allocatable activities are the non-working ones, so flagging the
         // exceptions is what actually carries information here.
-        hint: activity.isWorkingDay ? 'Working day' : undefined,
+        hint:
+          activity.allocatesBy === 'distributor'
+            ? 'By distributor'
+            : activity.isWorkingDay
+              ? 'Working day'
+              : undefined,
       }))
-  }, [options?.activities, activityBuckets])
+  }, [options?.activities, activityBuckets, showRetailing])
 
   const addableDistributors = useMemo<ComboboxOption[]>(() => {
     const taken = new Set(distributorBuckets.map((row) => row.id))
@@ -433,127 +472,131 @@ export function AllocationEditor({
         </p>
       ) : null}
 
-      <div className="grid gap-0 divide-border/60 md:grid-cols-2 md:divide-x">
-        {/* Activities first: they are the company's fixed days, and what is left
-            over is what there is to spread across the distributors. */}
-        <BucketPanel
-          title="Activity Days"
-          icon={CalendarClock}
-          blurb="Fixed days — meetings, weekly offs, training, distributor search. Field selling is never here: that is allocated by distributor."
-          emptyCopy="No activity days. Nothing about the month is fixed for him."
-          month={month}
-          lockedDates={lockedDates}
-          rows={activityBuckets}
-          nameOf={(row) => nameOfActivity.get(row.id) ?? `Activity ${row.id}`}
-          savedOf={(row) =>
-            scheduledOf(
-              bucketKey(row),
-              'activity',
-              savedActivityByKey.get(bucketKey(row))?.daysScheduled,
-            )
-          }
-          scheduledDatesOf={(row) =>
-            scheduledDatesOf(
-              bucketKey(row),
-              savedActivityByKey.get(bucketKey(row))?.scheduledDates,
-            )
-          }
-          onToggleDate={onToggleDate}
-          // Only a SEARCH takes a city — every other activity row returns
-          // undefined and renders no picker at all.
-          cityOf={(row) =>
-            takesCity(codeOfActivity.get(row.id))
-              ? {
-                  value: row.cityId ?? null,
-                  // No fabricated "City 173": the master is paged and cannot be
-                  // asked for one id, so when the bucket came back with a
-                  // `city_id` and no `city_name` there is genuinely no name to
-                  // show. Say that, rather than printing the row's primary key.
-                  name: row.cityId
-                    ? (cityNameById.get(row.cityId) ?? 'Selected city')
-                    : null,
-                  remember: rememberCity,
-                  select: {
-                    ...city,
-                    options: city.options.filter(
-                      (option) =>
-                        // A pair another row already holds would be refused on save.
-                        option.value === row.cityId ||
-                        !activityBuckets.some(
-                          (other) => other.id === row.id && other.cityId === option.value,
-                        ),
-                    ),
-                  },
+      <BucketPanel
+        title="Activities"
+        icon={CalendarClock}
+        blurb="One list for the month — retailing (days per distributor), meetings, leave. He picks the dates, and the beats under each distributor."
+        emptyCopy="Nothing allocated yet. Add an activity to give him days."
+        month={month}
+        lockedDates={lockedDates}
+        rows={activityBuckets}
+        nameOf={(row) => nameOfActivity.get(row.id) ?? `Activity ${row.id}`}
+        savedOf={(row) =>
+          scheduledOf(
+            bucketKey(row),
+            'activity',
+            savedActivityByKey.get(bucketKey(row))?.daysScheduled,
+          )
+        }
+        scheduledDatesOf={(row) =>
+          scheduledDatesOf(
+            bucketKey(row),
+            savedActivityByKey.get(bucketKey(row))?.scheduledDates,
+          )
+        }
+        onToggleDate={onToggleDate}
+        // Only a SEARCH takes a city — every other activity row returns
+        // undefined and renders no picker at all.
+        cityOf={(row) =>
+          takesCity(codeOfActivity.get(row.id))
+            ? {
+                value: row.cityId ?? null,
+                // No fabricated "City 173": the master is paged and cannot be
+                // asked for one id, so when the bucket came back with a
+                // `city_id` and no `city_name` there is genuinely no name to
+                // show. Say that, rather than printing the row's primary key.
+                name: row.cityId
+                  ? (cityNameById.get(row.cityId) ?? 'Selected city')
+                  : null,
+                remember: rememberCity,
+                select: {
+                  ...city,
+                  options: city.options.filter(
+                    (option) =>
+                      // A pair another row already holds would be refused on save.
+                      option.value === row.cityId ||
+                      !activityBuckets.some(
+                        (other) => other.id === row.id && other.cityId === option.value,
+                      ),
+                  ),
+                },
+              }
+            : undefined
+        }
+        // Only an activity the master flags names distributors, and it names a
+        // set of them on one bucket. Every other row renders no picker at all,
+        // and sending ids on one is a 400.
+        distributorsOf={(row) =>
+          needsDistributors.has(row.id)
+            ? {
+                ids: row.distributorIds ?? [],
+                nameOf: (id) => nameOfDistributor.get(id) ?? `Distributor ${id}`,
+                options: distributorOptions,
+                remember: (distributorId, label) =>
+                  setPickedDistributorNames((previous) =>
+                    previous.get(distributorId) === label
+                      ? previous
+                      : new Map(previous).set(distributorId, label),
+                  ),
+              }
+            : undefined
+        }
+        addOptions={addableActivities}
+        addPlaceholder="Add an activity"
+        searchPlaceholder="Search activities…"
+        withDates
+        exhaustedHint="Every allocatable activity is already in the list."
+        subtotal={allocated}
+        totalDays={totalDays}
+        readOnly={readOnly}
+        busy={busy}
+        onChange={onChangeActivities}
+        onAddOverride={(id) => {
+          if (!retailingActivity || id !== String(retailingActivity.activityId)) return false
+          setRetailingOpen(true)
+          return true
+        }}
+        leading={
+          showRetailing ? (
+            <RetailingCard
+              title={retailingActivity?.name ?? 'Retailing'}
+              rows={distributorBuckets}
+              nameOf={(row) => nameOfDistributor.get(row.id) ?? `Distributor ${row.id}`}
+              savedOf={(row) =>
+                scheduledOf(
+                  row.id,
+                  'distributor',
+                  savedDistributorById.get(row.id)?.daysScheduled,
+                )
+              }
+              metaOf={(row) => {
+                const saved = savedDistributorById.get(row.id)
+                const option = options?.distributors.find(
+                  (distributor) => distributor.distributorId === row.id,
+                )
+                return {
+                  beats: saved?.beatCount ?? option?.beatCount,
+                  outlets: saved?.outletCount ?? option?.outletCount,
+                  city: saved?.cityName ?? option?.cityName ?? null,
                 }
-              : undefined
-          }
-          // Only an activity the master flags names distributors, and it names a
-          // set of them on one bucket. Every other row renders no picker at all,
-          // and sending ids on one is a 400.
-          distributorsOf={(row) =>
-            needsDistributors.has(row.id)
-              ? {
-                  ids: row.distributorIds ?? [],
-                  nameOf: (id) => nameOfDistributor.get(id) ?? `Distributor ${id}`,
-                  options: distributorOptions,
-                  remember: (distributorId, label) =>
-                    setPickedDistributorNames((previous) =>
-                      previous.get(distributorId) === label
-                        ? previous
-                        : new Map(previous).set(distributorId, label),
-                    ),
-                }
-              : undefined
-          }
-          addOptions={addableActivities}
-          addPlaceholder="Add an activity"
-          searchPlaceholder="Search activities…"
-          withDates
-          exhaustedHint="Every allocatable activity already has a count. Give one a city to add it a second time."
-          subtotal={activityDays}
-          totalDays={totalDays}
-          readOnly={readOnly}
-          busy={busy}
-          onChange={onChangeActivities}
-        />
-
-        <BucketPanel
-          title="Retailing"
-          icon={Truck}
-          blurb="Days per distributor — the unit field time comes in. He picks which of that distributor's beats to work, and on which dates."
-          emptyCopy="No distributors allocated — nothing says where he is meant to sell this month."
-          month={month}
-          rows={distributorBuckets}
-          nameOf={(row) => nameOfDistributor.get(row.id) ?? `Distributor ${row.id}`}
-          savedOf={(row) =>
-            scheduledOf(
-              row.id,
-              'distributor',
-              savedDistributorById.get(row.id)?.daysScheduled,
-            )
-          }
-          metaOf={(row) => {
-            const saved = savedDistributorById.get(row.id)
-            const option = options?.distributors.find(
-              (distributor) => distributor.distributorId === row.id,
-            )
-            return {
-              beats: saved?.beatCount ?? option?.beatCount,
-              outlets: saved?.outletCount ?? option?.outletCount,
-              city: saved?.cityName ?? option?.cityName ?? null,
-            }
-          }}
-          addOptions={addableDistributors}
-          addPlaceholder="Add a distributor"
-          searchPlaceholder="Search distributors…"
-          exhaustedHint="Every distributor his beats reach already has a count."
-          subtotal={distributorDays}
-          totalDays={totalDays}
-          readOnly={readOnly}
-          busy={busy}
-          onChange={onChangeDistributors}
-        />
-      </div>
+              }}
+              addOptions={addableDistributors}
+              rememberName={(distributorId, label) =>
+                setPickedDistributorNames((previous) =>
+                  previous.get(distributorId) === label
+                    ? previous
+                    : new Map(previous).set(distributorId, label),
+                )
+              }
+              totalDays={totalDays}
+              readOnly={readOnly}
+              busy={busy}
+              onChange={changeDistributors}
+              onDelete={deleteRetailing}
+            />
+          ) : null
+        }
+      />
     </div>
   )
 }
@@ -614,6 +657,8 @@ function BucketPanel({
   readOnly,
   busy,
   onChange,
+  onAddOverride,
+  leading,
 }: {
   title: string
   icon: typeof Truck
@@ -656,6 +701,10 @@ function BucketPanel({
   readOnly: boolean
   busy: boolean
   onChange: (next: BucketDraft[]) => void
+  /** Handles a pick itself (returns true) instead of adding a bucket row. */
+  onAddOverride?: (id: string) => boolean
+  /** A card rendered first in the list — the Retailing card. */
+  leading?: ReactNode
 }) {
   // The picker is a transient control: it never holds a value, it just emits the
   // chosen id and resets. Keyed so the Combobox clears its own trigger text.
@@ -663,6 +712,10 @@ function BucketPanel({
 
   const add = (id: string) => {
     if (!id || readOnly || busy) return
+    if (onAddOverride?.(id)) {
+      setAddKey((k) => k + 1)
+      return
+    }
     // Deliberately no "the month is full" guard: over-allocating is legal, and
     // refusing to add a bucket would be a rule the server does not have.
     onChange([...rows, { id, cityId: null, daysCount: 1 }])
@@ -727,7 +780,7 @@ function BucketPanel({
       </div>
       <p className="mt-1 text-xs text-muted-foreground">{blurb}</p>
 
-      {rows.length === 0 ? (
+      {rows.length === 0 && !leading ? (
         <p className="mt-3 rounded-lg border border-dashed border-border/70 px-3 py-6 text-center text-xs text-muted-foreground">
           {emptyCopy}
         </p>
@@ -737,7 +790,8 @@ function BucketPanel({
         // calendar below off the screen. Short lists stay short — a fixed height
         // would leave a wall of white under two rows. `pr-1.5` keeps the
         // scrollbar off the counts.
-        <ul className="mt-3 max-h-[30rem] space-y-2 overflow-y-auto overscroll-contain pr-1.5">
+        <ul className="mt-3 space-y-2">
+          {leading}
           {rows.map((row) => {
             const scheduled = savedOf(row)
             const heldDates = scheduledDatesOf?.(row)
@@ -1064,6 +1118,186 @@ function BucketPanel({
         </div>
       ) : null}
     </div>
+  )
+}
+
+/**
+ * The Retailing card — the activity allocated BY DISTRIBUTOR.
+ *
+ * One per plan. Each row is a distributor with its own count of field-selling
+ * days; the header carries their sum. Its rows are what `distributor_allocations`
+ * saves — Retailing itself never goes into `activity_allocations`. The bin on
+ * the header deletes the card and every row in it.
+ */
+function RetailingCard({
+  title,
+  rows,
+  nameOf,
+  savedOf,
+  metaOf,
+  addOptions,
+  rememberName,
+  totalDays,
+  readOnly,
+  busy,
+  onChange,
+  onDelete,
+}: {
+  title: string
+  rows: BucketDraft[]
+  nameOf: (row: BucketDraft) => string
+  savedOf: (row: BucketDraft) => number | undefined
+  metaOf: (row: BucketDraft) => RowMeta
+  addOptions: ComboboxOption[]
+  rememberName: (distributorId: string, label: string) => void
+  totalDays: number
+  readOnly: boolean
+  busy: boolean
+  onChange: (next: BucketDraft[]) => void
+  onDelete: () => void
+}) {
+  const total = sum(rows)
+
+  const setDays = (id: string, daysCount: number) =>
+    onChange(rows.map((row) => (row.id === id ? { ...row, daysCount } : row)))
+
+  const remove = (id: string) => onChange(rows.filter((row) => row.id !== id))
+
+  return (
+    <li className="rounded-lg border border-border/60 bg-muted/25 p-3">
+      <div className="flex items-center gap-2">
+        <Truck className="size-4 shrink-0 text-primary" />
+        <p className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+          {title}
+        </p>
+        <span className="rounded-full bg-primary/12 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-primary">
+          {total} {total === 1 ? 'day' : 'days'}
+        </span>
+        {!readOnly ? (
+          <Hint label={`Remove ${title} and all its distributors`}>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onDelete}
+              aria-label={`Remove ${title}`}
+              className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md bg-rose-500/10 text-rose-600 transition-colors hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40 dark:text-rose-400"
+            >
+              <Trash2 className="size-3.5" />
+            </button>
+          </Hint>
+        ) : null}
+      </div>
+      <p className="mt-0.5 text-[11px] text-muted-foreground">
+        Days per distributor. He picks which of that distributor&apos;s beats to work,
+        and on which dates.
+      </p>
+
+      <div className="mt-2.5 space-y-2 border-t border-border/60 pt-2.5">
+        {rows.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {readOnly ? 'No distributors.' : 'No distributors yet — add one below.'}
+          </p>
+        ) : (
+          rows.map((row) => {
+            const meta = metaOf(row)
+            const scheduled = savedOf(row)
+            const undercut = scheduled != null && scheduled > row.daysCount
+            const beatsLine =
+              meta.beats != null && meta.beats > 0
+                ? `${meta.beats} beat${meta.beats === 1 ? '' : 's'}${meta.outlets ? ` · ${meta.outlets} outlets` : ''}`
+                : null
+            return (
+              <div
+                key={row.id}
+                className="flex items-center gap-3 rounded-md border border-border/50 bg-background px-2.5 py-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 text-sm leading-5 text-foreground">
+                    <Hint label={nameOf(row)}>
+                      <span className="min-w-0 cursor-default truncate">{nameOf(row)}</span>
+                    </Hint>
+                    {meta.beats === 0 ? (
+                      <Hint label="He holds no beat serving this distributor, so he cannot work these days. Fix the beat allocation, or move the days elsewhere.">
+                        <span className="inline-flex shrink-0 cursor-default items-center gap-0.5 rounded-full bg-warning/15 px-1.5 text-[10px] font-semibold text-warning">
+                          <TriangleAlert className="size-2.5" />
+                          no beats
+                        </span>
+                      </Hint>
+                    ) : null}
+                  </p>
+                  {beatsLine || meta.city || scheduled != null ? (
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] leading-4 tabular-nums text-muted-foreground">
+                      {beatsLine ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Store className="size-2.5" />
+                          {beatsLine}
+                        </span>
+                      ) : null}
+                      {meta.city ? <span>{meta.city}</span> : null}
+                      {scheduled != null ? (
+                        <span className={cn(undercut && 'font-medium text-warning')}>
+                          {scheduled} scheduled
+                        </span>
+                      ) : null}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="flex shrink-0 items-end gap-1.5">
+                  <div
+                    className="flex flex-col items-center gap-1"
+                    {...(row.daysCount < 1 ? { [INVALID_FIELD_ATTR]: '' } : {})}
+                  >
+                    <span
+                      aria-hidden
+                      className="whitespace-nowrap text-[10px] font-semibold uppercase leading-none tracking-[0.08em] text-muted-foreground"
+                    >
+                      No. of days
+                    </span>
+                    <DayCountInput
+                      value={row.daysCount}
+                      max={totalDays || undefined}
+                      invalid={row.daysCount < 1}
+                      disabled={readOnly || busy}
+                      ariaLabel={`Days for ${nameOf(row)}`}
+                      onChange={(daysCount) => setDays(row.id, daysCount)}
+                      className="h-8 w-14 text-sm"
+                    />
+                  </div>
+                  {!readOnly ? (
+                    <Hint label="Remove this distributor">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => remove(row.id)}
+                        aria-label={`Remove ${nameOf(row)}`}
+                        className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </Hint>
+                  ) : null}
+                </div>
+              </div>
+            )
+          })
+        )}
+
+        {!readOnly ? (
+          // Built from `allocation-options.distributors` only, minus the ones
+          // already here — one row per distributor, never a duplicate.
+          <AddDistributor
+            options={addOptions}
+            disabled={busy}
+            empty={rows.length === 0}
+            onAdd={(id, label) => {
+              rememberName(id, label)
+              onChange([...rows, { id, cityId: null, daysCount: 1 }])
+            }}
+          />
+        ) : null}
+      </div>
+    </li>
   )
 }
 

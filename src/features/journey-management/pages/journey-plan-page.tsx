@@ -470,6 +470,9 @@ export function JourneyPlanPage({ data }: JourneyPlanPageProps) {
 
         {/* The allocation — the decision the admin actually makes. */}
         <AllocationEditor
+          // A fresh editor per plan, so an open-but-empty Retailing card does
+          // not follow the admin to another sales incharge's month.
+          key={planId}
           options={
             allocationOptions ?? {
               inchargeId: plan.inchargeId,

@@ -405,6 +405,12 @@ export interface AllocationOptions {
      * change per activity, so never branch on the code.
      */
     requiresDistributors: boolean
+    /**
+     * `distributor` (Retailing) is saved as `distributor_allocations`, one row per
+     * distributor — never as an activity bucket (the API refuses it with
+     * `ACTIVITY_NOT_ALLOCATABLE`). Everything else is an activity bucket.
+     */
+    allocatesBy: 'activity' | 'distributor'
   }[]
   /**
    * The field-allocation axis, derived from the beats **currently** allocated to

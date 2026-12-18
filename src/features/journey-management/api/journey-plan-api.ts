@@ -590,6 +590,8 @@ export async function fetchAllocationOptions(
         name: activity.name,
         isWorkingDay: Boolean(activity.is_working_day),
         requiresDistributors: Boolean(activity.requires_distributors),
+        allocatesBy:
+          activity.allocates_by === 'distributor' ? 'distributor' : 'activity',
       })),
       distributors: (res.distributors ?? []).map((distributor) => ({
         distributorId: distributor.distributor_id,

@@ -289,6 +289,12 @@ export const allocationOptionsSchema = z.object({
         is_working_day: z.boolean().nullish(),
         /** The bucket must name at least one distributor. Data, never a code check. */
         requires_distributors: z.boolean().nullish(),
+        /**
+         * How the activity is allocated: `activity` → an activity bucket,
+         * `distributor` → one bucket per distributor (Retailing). Absent reads as
+         * `activity`.
+         */
+        allocates_by: z.string().nullish(),
       }),
     )
     .nullish(),
